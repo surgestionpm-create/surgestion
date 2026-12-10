@@ -102,6 +102,7 @@
     <button class="tab" onclick="showTab('nuevo')">Nuevo cliente</button>
     <button class="tab" onclick="showTab('datos')">Subir datos</button>
     <button class="tab" onclick="showTab('vista')">Vista cliente</button>
+    <button class="tab" onclick="showTab('clasif')">Clasificación EERR</button>
   </div>
 
   <div id="tab-clientes">
@@ -208,6 +209,60 @@
     </div>
   </div>
 
+<div id="tab-clasif" style="display:none">
+<style>
+#tab-clasif <style>
+:root{--navy:#1B3A5C;--blue:#3A8FD1;--text:#1E2D3D;--muted:#5E7A94;--bg:#F5F9FC;--border:#C8DEF0;--green:#27AE60;--red:#E74C3C}
+#tab-clasif .cbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#tab-clasif input,#tab-clasif select,#tab-clasif button{font:inherit;font-size:13px}
+#tab-clasif input[type=text]{padding:9px 12px;border:1px solid var(--border);border-radius:9px;min-width:260px}
+#tab-clasif select{padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:#fff;max-width:230px}
+#tab-clasif .cbtn{padding:9px 14px;border-radius:9px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer}
+#tab-clasif .cbtn.sec{background:#fff;color:var(--navy)}
+#tab-clasif .cbtn:disabled{opacity:.5;cursor:wait}
+#tab-clasif .cchip{padding:7px 13px;border-radius:99px;border:1px solid var(--border);background:#fff;cursor:pointer}
+#tab-clasif .cchip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+#tab-clasif .ctabs{display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:16px}
+#tab-clasif .ctab{padding:10px 16px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px}
+#tab-clasif .ctab.on{color:var(--navy);border-color:var(--blue);font-weight:600}
+#tab-clasif .ccard{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:auto;max-height:68vh}
+#tab-clasif table{border-collapse:collapse;width:100%}
+#tab-clasif th{position:sticky;top:0;background:var(--navy);color:#fff;text-align:left;padding:10px;font-size:12px}
+#tab-clasif td{padding:6px 10px;border-bottom:1px solid #eaf1f7;font-size:13px}
+#tab-clasif tr.def td{background:#fff4e0}
+#tab-clasif tr.ex td:first-child{box-shadow:inset 3px 0 var(--blue)}
+#tab-clasif .ctag{font-size:11px;padding:2px 8px;border-radius:99px;background:#e3edf6}
+#tab-clasif .ctag.def{background:#f5c36b}
+#tab-clasif .ctag.ex{background:#bfe0f6}
+#tab-clasif #cl-msg{margin:10px 0;font-size:13px;min-height:18px}
+#tab-clasif #cl-msg.ok{color:var(--green)}
+#tab-clasif #cl-msg.err{color:var(--red)}
+#tab-clasif .cnote{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:13px;margin-bottom:12px;color:var(--muted)}
+#tab-clasif .cx{cursor:pointer;color:var(--red);font-size:12px;text-decoration:underline}
+</style>
+<p style="color:#5E7A94;font-size:13px;margin:0 0 14px">Cada Categoría + Familia (y, si hace falta, un Proveedor) se asigna a un grupo del Estado de Resultados. Orden alfabético. La carga nunca se bloquea: lo que no tiene regla queda en <b>Por definir</b>.</p>
+<div class="cbar">
+  <label>Cliente:&nbsp;<select id="cl-cli" onchange="CL.cambiarCliente()"></select></label>
+  <button class="cbtn sec" onclick="CL.sembrar()" id="cl-bSem">Cargar catálogo base (228 pares)</button>
+  <button class="cbtn sec" onclick="CL.detectar()" id="cl-bDet">Detectar categorías nuevas del cliente</button>
+  <button class="cbtn" onclick="CL.reclasificar()" id="cl-bRec">Reclasificar datos ya cargados</button>
+</div>
+<div id="cl-msg"></div>
+<div class="ctabs"><div class="ctab on" id="cl-t1" onclick="CL.tab(1)">Categoría + Familia</div><div class="ctab" id="cl-t2" onclick="CL.tab(2)">Excepciones por proveedor</div></div>
+<div id="cl-p1">
+  <div class="cbar"><input type="text" id="cl-q" placeholder="Buscar categoría, familia o grupo…" oninput="CL.pintar()">
+    <span class="cchip on" data-f="all">Todos</span><span class="cchip" data-f="def">Por definir</span><span class="cchip" data-f="ex">Excepciones del cliente</span></div>
+  <div class="cnote" id="cl-cnt"></div>
+  <div class="ccard"><table><thead><tr><th>Categoría ▲</th><th>Familia</th><th>Grupo EERR</th><th>Línea</th><th></th></tr></thead><tbody id="cl-b1"></tbody></table></div>
+</div>
+<div id="cl-p2" style="display:none">
+  <div class="cnote">Sirve cuando una misma categoría tiene proveedores que van a grupos distintos (ej.: CAMIONETA → compra del vehículo = Fuera del EERR; IMPUESTOS → IVA y PPM = Fuera del EERR). Solo vale para el cliente elegido arriba.</div>
+  <div class="cbar"><input type="text" id="cl-pc" placeholder="Categoría"><input type="text" id="cl-pf" placeholder="Familia (opcional)"><input type="text" id="cl-pp" placeholder="Proveedor (texto exacto)">
+    <select id="cl-pg"></select><input type="text" id="cl-pl" placeholder="Línea (opcional)"><button class="cbtn" onclick="CL.addProv()">Agregar</button></div>
+  <div class="ccard"><table><thead><tr><th>Categoría</th><th>Familia</th><th>Proveedor</th><th>Grupo</th><th>Línea</th><th></th></tr></thead><tbody id="cl-b2"></tbody></table></div>
+</div>
+</div>
+
 </div>
 
 <script>
@@ -220,16 +275,17 @@ let ventasData = [];
 function fmt(n){ return '$'+Number(n).toLocaleString('es-CL'); }
 
 function showTab(t){
-  ['clientes','nuevo','datos','vista'].forEach(function(id){
+  ['clientes','nuevo','datos','vista','clasif'].forEach(function(id){
     var el=document.getElementById('tab-'+id);
     if(el) el.style.display = id===t?'block':'none';
   });
   document.querySelectorAll('.tab').forEach(function(el,i){
-    el.classList.toggle('active',['clientes','nuevo','datos','vista'][i]===t);
+    el.classList.toggle('active',['clientes','nuevo','datos','vista','clasif'][i]===t);
   });
   if(t==='clientes') cargarClientes();
   if(t==='datos'||t==='asesorias') llenarSelect(t);
   if(t==='vista') cargarClientesVista();
+  if(t==='clasif'&&window.CL) CL.init();
 }
 
 function cargarClientesVista(){
@@ -698,5 +754,140 @@ async function subirDatos(){
       navigator.serviceWorker.register('/service-worker.js');
     }
   </script>
+<script>
+(function(){
+var GRUPOS=['Costo de ventas','Gastos de personal','Comisiones de venta','Gastos de operación','Gastos financieros','Fuera del EERR','Por definir'];
+var SEED=[{"c": "ABARROTES", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Abarrotes", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Activos", "f": "Activos", "g": "Fuera del EERR", "l": "Compra de activo fijo / inversión"}, {"c": "ACTIVOS", "f": "Reparación y mantenimiento", "g": "Por definir", "l": "¿Activo fijo o mantención?"}, {"c": "ADMINISTRACION", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Agua", "f": "Servicios", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "Aguinaldo", "f": "Remuneraciones", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Aima", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "ALCOHOL", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Aniversario", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Arquitecto", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "ARRIENDO", "f": "Arriendo", "g": "Gastos de operación", "l": "Arriendo"}, {"c": "Arriendo Container", "f": "Arriendo", "g": "Gastos de operación", "l": "Arriendo"}, {"c": "Arriendo Terreno", "f": "Arriendo", "g": "Gastos de operación", "l": "Arriendo"}, {"c": "ARTICULOS BARRA COCINA Y CARNES", "f": "Reparación y mantenimiento", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "ARTICULOS DE BARRA Y COCINA", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "ARTICULOS DE LIMPIEZA", "f": "Reparación y mantenimiento", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "Articulos de Oficina", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Articulos de Oficina y Aseo", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "ARTICULOS OFICINA", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "ASEO Y LIMPIEZA", "f": "ASEO Y LIMPIEZA", "g": "Gastos de operación", "l": "Aseo y limpieza"}, {"c": "ASEO Y LIMPIEZA", "f": "REPARACION Y MANTENIMIENTO", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "Asesoria", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "Asesorias", "f": "Asesorias", "g": "Gastos de operación", "l": "Honorarios y asesorías"}, {"c": "Asesorias", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "ASESORIAS", "f": "OTROS GASTOS OPERACIONALES", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "AUDIO Y MUSICA", "f": "Marketing y publicidad", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Autofin", "f": "Comision de Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "Autopista", "f": "Movilizacion / Viajes", "g": "Gastos de operación", "l": "Logística y transporte"}, {"c": "Banco", "f": "Banco", "g": "Gastos financieros", "l": "Comisiones e intereses bancarios"}, {"c": "BANCO", "f": "Otros gastos", "g": "Gastos financieros", "l": "Comisiones e intereses bancarios"}, {"c": "BEBIDAS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Bebidas y Alcohol", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "BEBIDAS Y JUGOS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Bencina", "f": "Familia", "g": "Por definir", "l": "Dato a depurar"}, {"c": "BENCINA", "f": "MOVILIZACION", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "Beneficio Empresa", "f": "Beneficio Empresa", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Bombreros", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Bono", "f": "Remuneraciones", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "CAFÉ Y CHOCOLATE", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Caja Chica", "f": "Caja Chica", "g": "Por definir", "l": "Dato a depurar"}, {"c": "Cambio de Aceite", "f": "Gastos y Reparacion Vehiculos", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "CAMIONETA", "f": "CAMIONETA", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "CARNES", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Carnes y cecinas", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "ChileAutos", "f": "Comision de Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "Chocolates Corporativos", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Coach", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "COMBUSTIBLE", "f": "Otros gastos", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "Comida", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Comision", "f": "Banco", "g": "Gastos financieros", "l": "Comisiones e intereses bancarios"}, {"c": "Comision", "f": "Comision por Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "COMISION", "f": "Comision Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "Comision Inversionista", "f": "Inversion", "g": "Por definir", "l": "Comisión a inversionista"}, {"c": "Comision Venta", "f": "Comision Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "Comision Venta", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "COMISIÓN VENTAS", "f": "COMISION VENTAS", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "Compra de Vehiculos", "f": "-", "g": "Fuera del EERR", "l": "Compra de activo fijo / inversión"}, {"c": "COMPRAS", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Computador", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "CONGELADOS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Congelados", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Consultoria", "f": "Consultoria", "g": "Gastos de operación", "l": "Honorarios y asesorías"}, {"c": "Contabilidad", "f": "Contabilidad", "g": "Gastos de operación", "l": "Honorarios y asesorías"}, {"c": "CONTABILIDAD", "f": "HONORARIOS", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "Contribuciones", "f": "Credito", "g": "Por definir", "l": "Contribuciones: ¿gasto de operación?"}, {"c": "Convenios Contribuciones", "f": "Credito", "g": "Por definir", "l": "Convenio contribuciones"}, {"c": "Convenios TGR", "f": "Credito", "g": "Por definir", "l": "Convenio TGR"}, {"c": "Correos", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "CREDITO", "f": "COSTO FINANCIERO", "g": "Por definir", "l": "Crédito: separar capital e interés"}, {"c": "CREDITO", "f": "CREDITO", "g": "Por definir", "l": "Crédito: separar capital (fuera) e interés (financiero)"}, {"c": "Credito Camioneta", "f": "Credito", "g": "Por definir", "l": "Crédito: separar capital (fuera) e interés (financiero)"}, {"c": "Credito Consumo", "f": "Credito", "g": "Por definir", "l": "Crédito: separar capital (fuera) e interés (financiero)"}, {"c": "Credito Hipotecario", "f": "Credito", "g": "Por definir", "l": "Crédito: separar capital (fuera) e interés (financiero)"}, {"c": "CREDITOS", "f": "CREDITOS", "g": "Por definir", "l": "Crédito: separar capital (fuera) e interés (financiero)"}, {"c": "CUMPLEAÑOS", "f": "Marketing y publicidad", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Derechos de autor", "f": "Software y Plataformas", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Devolucion", "f": "Error Venta", "g": "Por definir", "l": "Dato a depurar"}, {"c": "Devolucion pago", "f": "Devolucion pago", "g": "Por definir", "l": "Dato a depurar"}, {"c": "Director Asesor", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "Dispensador de Agua", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "ELECTRICO", "f": "INVERSION", "g": "Fuera del EERR", "l": "Compra de activo fijo / inversión"}, {"c": "Envases", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "ESTACIONAMIENTO", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Factoring", "f": "Factoring", "g": "Gastos financieros", "l": "Comisiones e intereses bancarios"}, {"c": "FINIQUITO", "f": "Mano de obra", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Finiquito", "f": "Remuneraciones", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "FINIQUITOS", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Finiquitos", "f": "Sueldo", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Flete", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "FLETES Y TRASLADOS", "f": "Reparación y mantenimiento", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "FOODTRUCK", "f": "FOODTRUCK", "g": "Fuera del EERR", "l": "Compra de activo fijo / inversión"}, {"c": "Fotos", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "FRANQUICIA", "f": "FRANQUICIA", "g": "Por definir", "l": "Franquicia / royalty (decidir)"}, {"c": "FRITOS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "FRUTAS Y VERDURAS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Frutas y Verduras", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Garantia", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Gas", "f": "Servicios", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "GAS", "f": "SERVICIOS BASICOS", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "Gasto Financiero", "f": "Gasto Financiero", "g": "Gastos financieros", "l": "Comisiones e intereses bancarios"}, {"c": "GASTOS EXTRAS", "f": "COSTO DE PRODUCTO", "g": "Por definir", "l": "Gasto extra clasificado como costo"}, {"c": "Gastos Extras", "f": "Gastos Extras", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Gastos Extras", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Getnet", "f": "Comision de Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "GoAuto", "f": "Software y Telefonia", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Harina", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "HONORARIOS", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "Hospedaje", "f": "Movilizacion / Viajes", "g": "Gastos de operación", "l": "Logística y transporte"}, {"c": "HOSPEDAJES- VIATICOS", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Huevos", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "IMPLEMENTOS", "f": "GASTOS EXTRAS", "g": "Por definir", "l": "Implementos: ¿activo fijo u operación?"}, {"c": "Implementos", "f": "Mantencion", "g": "Por definir", "l": "Implementos: ¿activo fijo u operación?"}, {"c": "IMPLEMENTOS", "f": "OTROS GASTOS", "g": "Por definir", "l": "Implementos: ¿activo fijo u operación?"}, {"c": "IMPOSICIONES", "f": "Mano de obra", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "IMPOSICIONES", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Imposiciones", "f": "Sueldo", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "IMPUESTOS", "f": "COSTO FINANCIERO", "g": "Gastos financieros", "l": "Impuestos bancarios"}, {"c": "Impuestos", "f": "Impuestos", "g": "Por definir", "l": "Impuestos: IVA/PPM fuera; patente y retención son gasto"}, {"c": "INSUMOS", "f": "GASTOS EXTRAS", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Intereses", "f": "Banco", "g": "Gastos financieros", "l": "Intereses"}, {"c": "INTERESES", "f": "COSTO FINANCIERO", "g": "Gastos financieros", "l": "Intereses"}, {"c": "Internet", "f": "Internet", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Internet", "f": "Software y Telefonia", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "INVERSION", "f": "INVERSION", "g": "Fuera del EERR", "l": "Compra de activo fijo / inversión"}, {"c": "IVA", "f": "Impuestos", "g": "Fuera del EERR", "l": "IVA (F29)"}, {"c": "Juicios", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Lavado de Auto", "f": "Lavado de Auto", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "Librería", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "LICORES Y BEBIDAS", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Lider", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Limpieza", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "LINEA DE CREDITO", "f": "COSTO FINANCIERO", "g": "Por definir", "l": "Línea: giro fuera, interés financiero"}, {"c": "Liquidaciones", "f": "Sueldo", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "LOGÍSTICA Y TRANSPORTE", "f": "COSTO DE PRODUCTO", "g": "Por definir", "l": "Flete de compra: ¿costo u operación?"}, {"c": "LOGÍSTICA Y TRANSPORTE", "f": "LOGÍSTICA Y TRANSPORTE", "g": "Gastos de operación", "l": "Logística y transporte"}, {"c": "Luz", "f": "Servicios", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "LUZ", "f": "SERVICIOS BASICOS", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "Mantencion", "f": "Mantencion", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "MANTENCIÓN Y REPARACIONES", "f": "MANTENCION Y REPARACIONES", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "MANTENCIÓN Y REPARACIONES", "f": "REPARACION Y MANTENIMIENTO", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "MANTENCIONES", "f": "Reparación y mantenimiento", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "MARISCOS Y PESCADOS", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Marketing", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "MARKETING", "f": "Marketing y publicidad", "g": "Gastos de operación", "l": "Marketing"}, {"c": "MARKETING Y PUBLICIDAD", "f": "MARKETING Y PUBLICIDAD", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Materia Prima", "f": "Materia Prima", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Mecanico", "f": "Gastos y Reparacion Vehiculos", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "Mercado Pago", "f": "Comision de Venta", "g": "Comisiones de venta", "l": "Comisión medios de pago y apps"}, {"c": "Movilizacion", "f": "Movilizacion", "g": "Gastos de operación", "l": "Logística y transporte"}, {"c": "MULTAS", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "MULTI PROVEEDOR", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "No identificado", "f": "No identificado", "g": "Por definir", "l": "Dato a depurar"}, {"c": "Notaria", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "OTROS GASTOS OPERACIONALES", "f": "OTROS GASTOS", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "OTROS GASTOS OPERACIONALES", "f": "OTROS GASTOS OPERACIONALES", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "OTROS INSUMOS", "f": "OTROS GASTOS", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "PACKAGING Y DESECHABLES", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Packing", "f": "Packing", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "PANADERIA", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "PASAJES Y HOSPEDAJES", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "PERMISO", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "PESCADOS Y MARISCOS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Pescados y Mariscos", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Plagas", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "PLASTICOS BARRA Y COCINA", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "PRUEBA", "f": "Pruebas", "g": "Por definir", "l": "Dato a depurar"}, {"c": "Publicidad", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Quesos y Lacteos", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Radier", "f": "Inversion", "g": "Fuera del EERR", "l": "Compra de activo fijo / inversión"}, {"c": "Recursos Humanos", "f": "Honorarios", "g": "Por definir", "l": "Honorarios: ¿personal u operación? (decidir por cliente)"}, {"c": "Redes Sociales", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "Reembolsos", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "REMODELACIONES E INVERSIONES", "f": "Reparación y mantenimiento", "g": "Por definir", "l": "¿Inversión o mantención?"}, {"c": "Remuneraciones", "f": "Remuneraciones", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "REPARACION", "f": "MOVILIZACION", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "Reparacion", "f": "Reparacion", "g": "Gastos de operación", "l": "Mantención y reparación"}, {"c": "Repuestos / Mantencion", "f": "Gastos y Reparacion Vehiculos", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "RETENCION HONORARIOS", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Revision Tecnica", "f": "Gastos y Reparacion Vehiculos", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "ROPA DE TRABAJO", "f": "Marketing y publicidad", "g": "Gastos de operación", "l": "Marketing"}, {"c": "SALSAS Y ADEREZOS", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Seguridad", "f": "Seguridad", "g": "Gastos de operación", "l": "Seguridad"}, {"c": "Seguridad y Limpieza", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Seguro", "f": "Seguro", "g": "Gastos de operación", "l": "Seguros"}, {"c": "SEGURO", "f": "SERVICIOS OPERATIVOS", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Seguros", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "SEGUROS", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "SEGUROS", "f": "SEGUROS", "g": "Gastos de operación", "l": "Seguros"}, {"c": "Servicio Tecnico", "f": "Gastos y Reparacion Vehiculos", "g": "Gastos de operación", "l": "Vehículo"}, {"c": "SERVICIOS", "f": "Servicios públicos", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "Servicios Basicos", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "SERVICIOS BASICOS", "f": "SERVICIOS PUBLICOS", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "SERVICIOS BASICOS", "f": "SOFTWARE Y SUSCRIPCIONES", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "SERVICIOS OPERATIVOS", "f": "SERVICIOS OPERATIVOS", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "SERVICIOS OPERATIVOS", "f": "SOFTWARE Y SUSCRIPCIONES", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "SERVICIOS PROFESIONALES", "f": "SERVICIOS PROFESIONALES", "g": "Gastos de operación", "l": "Honorarios y asesorías"}, {"c": "Servicios Web", "f": "Software y Telefonia", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Sin reconocimiento", "f": "Sin reconocimiento", "g": "Por definir", "l": "Dato a depurar"}, {"c": "Software", "f": "Software y Plataformas", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "SOFTWARE Y SUSCRIPCIONES", "f": "SOFTWARE Y SUSCRIPCIONES", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Software y Telecomunicaciones", "f": "Software y Telecomunicaciones", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Sueldo", "f": "Remuneraciones", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "SUELDOS", "f": "Mano de obra", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "SUELDOS CONTRATO", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "SUELDOS DJ", "f": "Mano de obra", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "SUELDOS EVENTOS", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "SUELDOS HONORARIOS", "f": "REMUNERACIONES", "g": "Gastos de personal", "l": "Sueldos y remuneraciones"}, {"c": "Supermercado", "f": "Costos de Produccion", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Supermercado", "f": "Gastos operacionales", "g": "Por definir", "l": "Supermercado: ¿costo u operación?"}, {"c": "TARJETA DE CREDITO", "f": "COSTO FINANCIERO", "g": "Por definir", "l": "Tarjeta: compras ya van una a una; fuera"}, {"c": "TARJETA DE CREDITO", "f": "CREDITO", "g": "Por definir", "l": "Tarjeta: compras ya van una a una; fuera"}, {"c": "Telefonia", "f": "Software y Telefonia", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "Telefonia e internet", "f": "Software y Plataformas", "g": "Gastos de operación", "l": "Software y suscripciones"}, {"c": "TELEFONO", "f": "SERVICIOS BASICOS", "g": "Gastos de operación", "l": "Servicios básicos"}, {"c": "TRAMITES", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Transferencia", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Transporte", "f": "Gastos operacionales", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Transporte", "f": "Transporte", "g": "Gastos de operación", "l": "Logística y transporte"}, {"c": "TRASLADOS Y FLETES", "f": "Otros gastos", "g": "Gastos de operación", "l": "Otros gastos"}, {"c": "Turnos", "f": "Honorarios", "g": "Gastos de personal", "l": "Personal por turnos"}, {"c": "Uniforme", "f": "Marketing", "g": "Gastos de operación", "l": "Marketing"}, {"c": "UNIFORMES Y EPP", "f": "ASEO Y LIMPIEZA", "g": "Gastos de operación", "l": "Aseo y limpieza"}, {"c": "VEGETALES", "f": "COSTO DE PRODUCTO", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "VENTA EKUFAL", "f": "FUERA EERR - EKUFAL (VENTA)", "g": "Fuera del EERR", "l": "Venta a EKUFAL (pasar a ventas)"}, {"c": "VERDURAS Y FRUTAS", "f": "Costo de producto", "g": "Costo de ventas", "l": "Costo de producto"}, {"c": "Viajes", "f": "Movilizacion / Viajes", "g": "Gastos de operación", "l": "Logística y transporte"}, {"c": "Viatico", "f": "Movilizacion / Viajes", "g": "Gastos de operación", "l": "Logística y transporte"}];
+var cli='',base=[],propio=[],filtro='all',clientes=[];
+function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim().replace(/\s+/g,' ');}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function msg(t,k){var m=document.getElementById('cl-msg');m.textContent=t;m.className=k||'';}
+function opts(sel){return GRUPOS.map(function(g){return '<option'+(g==sel?' selected':'')+'>'+g+'</option>';}).join('');}
+var listo=false;
+async function init(){
+  document.getElementById('cl-pg').innerHTML=opts('Gastos de operación');
+  var r=await sb.from('clientes').select('id,nombre_empresa').order('nombre_empresa');
+  clientes=r.data||[];
+  var sel=document.getElementById('cl-cli'),prev=cli;
+  sel.innerHTML='<option value="">Catálogo base (todos los clientes)</option>'+clientes.map(function(c){return '<option value="'+c.id+'">'+esc(c.nombre_empresa)+'</option>';}).join('');
+  sel.value=prev;
+  if(!listo){listo=true;document.querySelectorAll('#tab-clasif .cchip').forEach(function(e){e.onclick=function(){document.querySelectorAll('#tab-clasif .cchip').forEach(function(x){x.classList.remove('on');});e.classList.add('on');filtro=e.dataset.f;pintar();};});}
+  await cargar();
+}
+async function pagina(q){var out=[],from=0;for(;;){var r=await q().range(from,from+999);if(r.error)throw r.error;out=out.concat(r.data||[]);if(!r.data||r.data.length<1000)break;from+=1000;}return out;}
+async function cargar(){
+  try{
+    base=await pagina(function(){return sb.from('eerr_catalogo').select('*').is('cliente_id',null).order('id');});
+    propio=cli?await pagina(function(){return sb.from('eerr_catalogo').select('*').eq('cliente_id',cli).order('id');}):[];
+    pintar();pintarProv();
+  }catch(e){msg('No se pudo leer el catálogo: '+(e.message||e)+'. ¿Ya corriste el archivo SQL en Supabase?','err');}
+}
+function cambiarCliente(){cli=document.getElementById('cl-cli').value;filtro='all';document.querySelectorAll('.cchip').forEach(function(x){x.classList.toggle('on',x.dataset.f==='all');});cargar();}
+function tab(n){document.getElementById('cl-p1').style.display=n==1?'block':'none';document.getElementById('cl-p2').style.display=n==2?'block':'none';document.getElementById('cl-t1').classList.toggle('on',n==1);document.getElementById('cl-t2').classList.toggle('on',n==2);}
+function filasPares(){
+  var map={};
+  base.filter(function(r){return !r.proveedor_n;}).forEach(function(r){map[r.categoria_n+'|'+r.familia_n]={b:r,o:null};});
+  propio.filter(function(r){return !r.proveedor_n;}).forEach(function(r){var k=r.categoria_n+'|'+r.familia_n;(map[k]=map[k]||{b:null,o:null}).o=r;});
+  return Object.keys(map).map(function(k){var m=map[k],e=m.o||m.b;return {k:k,b:m.b,o:m.o,e:e};})
+    .sort(function(a,b){return a.e.categoria_n<b.e.categoria_n?-1:a.e.categoria_n>b.e.categoria_n?1:(a.e.familia_n<b.e.familia_n?-1:1);});
+}
+function pintar(){
+  var q=norm(document.getElementById('cl-q').value),h='',c=0,all=filasPares();
+  all.forEach(function(f,i){
+    var e=f.e,def=e.grupo==='Por definir';
+    if(filtro==='def'&&!def)return;if(filtro==='ex'&&!f.o)return;
+    if(q&&norm(e.categoria+' '+e.familia+' '+e.grupo+' '+e.linea).indexOf(q)<0)return;c++;
+    h+='<tr class="'+(def?'def':'')+(f.o?' ex':'')+'"><td>'+esc(e.categoria)+'</td><td>'+esc(e.familia)+'</td><td><select onchange="CL.guardar('+i+',this.value)">'+opts(e.grupo)+'</select></td><td>'+esc(e.linea)+'</td><td>'+(f.o?'<span class="ctag ex">Excepción</span> <span class="cx" onclick="CL.quitar('+i+')">quitar</span>':(def?'<span class="ctag def">Por definir</span>':''))+'</td></tr>';
+  });
+  document.getElementById('cl-b1').innerHTML=h;
+  document.getElementById('cl-cnt').textContent=c+' de '+all.length+' pares'+(cli?' · las filas con marca azul son excepciones propias de este cliente.':'.');
+  window._f=all;
+}
+async function guardar(i,g){
+  var f=window._f[i],e=f.e,row={cliente_id:cli||null,categoria:e.categoria,familia:e.familia,proveedor:'',categoria_n:e.categoria_n,familia_n:e.familia_n,proveedor_n:'',grupo:g,linea:e.linea||''};
+  var r;
+  if(cli){ if(f.o) r=await sb.from('eerr_catalogo').update({grupo:g}).eq('id',f.o.id); else r=await sb.from('eerr_catalogo').insert(row); }
+  else r=await sb.from('eerr_catalogo').update({grupo:g}).eq('id',f.b.id);
+  if(r.error){msg('No se pudo guardar: '+r.error.message,'err');return;}
+  msg('Guardado. Para aplicarlo a datos ya cargados usa "Reclasificar datos ya cargados".','ok');await cargar();
+}
+async function quitar(i){var f=window._f[i];var r=await sb.from('eerr_catalogo').delete().eq('id',f.o.id);if(r.error){msg(r.error.message,'err');return;}await cargar();}
+async function insertarNuevos(rows,existentes){
+  var vistos={};existentes.forEach(function(r){vistos[r.categoria_n+'|'+r.familia_n+'|'+r.proveedor_n]=1;});
+  var nuevos=rows.filter(function(r){var k=r.categoria_n+'|'+r.familia_n+'|'+r.proveedor_n;if(vistos[k])return false;vistos[k]=1;return true;});
+  for(var i=0;i<nuevos.length;i+=100){var r=await sb.from('eerr_catalogo').insert(nuevos.slice(i,i+100));if(r.error)return {error:r.error,n:i};}
+  return {n:nuevos.length};
+}
+async function sembrar(){
+  if(cli){msg('El catálogo base se carga con "Catálogo base" seleccionado arriba.','err');return;}
+  var b=document.getElementById('cl-bSem');b.disabled=true;
+  var rows=SEED.map(function(s){return {cliente_id:null,categoria:s.c,familia:s.f,proveedor:'',categoria_n:norm(s.c),familia_n:norm(s.f),proveedor_n:'',grupo:s.g,linea:s.l};});
+  var r=await insertarNuevos(rows,base);
+  b.disabled=false;
+  if(r.error){msg('Error al cargar: '+r.error.message,'err');return;}
+  msg('Catálogo base: '+r.n+' pares nuevos cargados. Los que ya existían no se tocaron.','ok');await cargar();
+}
+function pintarProv(){
+  var rows=propio.filter(function(r){return r.proveedor_n;}).sort(function(a,b){return (a.categoria_n+a.proveedor_n)<(b.categoria_n+b.proveedor_n)?-1:1;});
+  document.getElementById('cl-b2').innerHTML=rows.map(function(r){return '<tr><td>'+esc(r.categoria)+'</td><td>'+esc(r.familia)+'</td><td>'+esc(r.proveedor)+'</td><td>'+esc(r.grupo)+'</td><td>'+esc(r.linea)+'</td><td><span class="cx" onclick="CL.delProv('+r.id+')">quitar</span></td></tr>';}).join('')||'<tr><td colspan="6" style="color:#5E7A94">Sin excepciones'+(cli?'':' (elige un cliente arriba)')+'.</td></tr>';
+}
+async function addProv(){
+  if(!cli){msg('Elige primero un cliente.','err');return;}
+  var c=document.getElementById('cl-pc').value.trim(),f=document.getElementById('cl-pf').value.trim(),p=document.getElementById('cl-pp').value.trim();
+  if(!c||!p){msg('Escribe categoría y proveedor.','err');return;}
+  var r=await sb.from('eerr_catalogo').insert({cliente_id:cli,categoria:c,familia:f,proveedor:p,categoria_n:norm(c),familia_n:norm(f),proveedor_n:norm(p),grupo:document.getElementById('cl-pg').value,linea:document.getElementById('cl-pl').value.trim()});
+  if(r.error){msg(r.error.message,'err');return;}
+  ['pc','pf','pp','pl'].forEach(function(id){document.getElementById('cl-'+id).value='';});msg('Excepción agregada.','ok');await cargar();
+}
+async function delProv(id){var r=await sb.from('eerr_catalogo').delete().eq('id',id);if(r.error){msg(r.error.message,'err');return;}await cargar();}
+async function costosCliente(){
+  var reps=await pagina(function(){return sb.from('reportes').select('id,periodo').eq('cliente_id',cli).order('id');});
+  var ids=reps.map(function(r){return r.id;}),out=[];
+  for(var i=0;i<ids.length;i+=20){var part=ids.slice(i,i+20);
+    out=out.concat(await pagina(function(){return sb.from('costos').select('id,reporte_id,categoria,familia,proveedor,grupo,linea').in('reporte_id',part).order('id');}));}
+  return out;
+}
+function motor(){
+  var P={},F={};
+  function add(rs,tag){rs.forEach(function(r){var kp=r.categoria_n+'|'+r.familia_n+'|'+r.proveedor_n;P[tag+kp]=r;});}
+  add(base,'b');add(propio,'c');
+  return function(c){
+    var ca=norm(c.categoria),fa=norm(c.familia),pr=norm(c.proveedor);
+    var orden=[['c',ca+'|'+fa+'|'+pr],['c',ca+'||'+pr],['c',ca+'|'+fa+'|'],['b',ca+'|'+fa+'|'],['b',ca+'||']];
+    for(var i=0;i<orden.length;i++){var r=P[orden[i][0]+orden[i][1]];if(r)return r;}
+    return null;
+  };
+}
+async function detectar(){
+  if(!cli){msg('Elige un cliente para detectar sus categorías nuevas.','err');return;}
+  var b=document.getElementById('cl-bDet');b.disabled=true;msg('Revisando los datos del cliente…');
+  try{
+    var cs=await costosCliente(),m=motor(),nuevas={};
+    cs.forEach(function(c){if(!m(c)){var k=norm(c.categoria)+'|'+norm(c.familia);nuevas[k]={categoria:String(c.categoria||'').trim(),familia:String(c.familia||'').trim()};}});
+    var ks=Object.keys(nuevas);
+    if(!ks.length){msg('Todo está clasificado: no hay categorías nuevas.','ok');b.disabled=false;return;}
+    var rows=ks.map(function(k){var n=nuevas[k];return {cliente_id:cli,categoria:n.categoria,familia:n.familia,proveedor:'',categoria_n:norm(n.categoria),familia_n:norm(n.familia),proveedor_n:'',grupo:'Por definir',linea:''};});
+    var r=await insertarNuevos(rows,propio);
+    if(r.error)throw r.error;
+    msg(ks.length+' categoría(s) nueva(s) agregadas como "Por definir" a este cliente. Asígnales su grupo en la tabla.','ok');filtro='def';document.querySelectorAll('.cchip').forEach(function(x){x.classList.toggle('on',x.dataset.f==='def');});await cargar();
+  }catch(e){msg('Error: '+(e.message||e),'err');}
+  b.disabled=false;
+}
+async function reclasificar(){
+  if(!cli){msg('Elige un cliente para reclasificar sus datos.','err');return;}
+  var b=document.getElementById('cl-bRec');b.disabled=true;msg('Reclasificando…');
+  try{
+    var cs=await costosCliente(),m=motor(),grupos={},sin=0;
+    cs.forEach(function(c){var r=m(c),g=r?r.grupo:'Por definir',l=r?(r.linea||''):'';if(!r||r.grupo==='Por definir')sin++;var k=g+'||'+l;(grupos[k]=grupos[k]||[]).push(c.id);});
+    var n=0;
+    for(var k in grupos){var gl=k.split('||'),ids=grupos[k];
+      for(var i=0;i<ids.length;i+=150){var r=await sb.from('costos').update({grupo:gl[0],linea:gl[1]}).in('id',ids.slice(i,i+150));if(r.error)throw r.error;n+=Math.min(150,ids.length-i);}}
+    msg(n+' filas clasificadas. Sin regla (quedaron en Por definir): '+sin+'.',sin?'err':'ok');
+  }catch(e){msg('Error: '+(e.message||e)+'. Si dice "column grupo does not exist", falta correr el SQL.','err');}
+  b.disabled=false;
+}
+window.CL={init:init,cambiarCliente:cambiarCliente,sembrar:sembrar,detectar:detectar,reclasificar:reclasificar,tab:tab,pintar:pintar,guardar:guardar,quitar:quitar,addProv:addProv,delProv:delProv};
+})();
+</script>
 </body>
 </html>
