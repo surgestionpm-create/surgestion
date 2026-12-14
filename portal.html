@@ -969,7 +969,7 @@ function cargarRango(){
 
   Promise.all([
     fetchByIds('costos', repsIds),
-    fetchByIds('productos', repsIds)
+    fetchProductos(repsIds)
   ]).catch(function(err){
     console.error('Error cargando datos:', err);
     document.getElementById('loading').style.display='none';
@@ -1304,7 +1304,7 @@ function exportarExcel(){
 
     // Cargar ventas y gastos del período
     Promise.all([
-      fetchByIds('productos', repsIds),
+      fetchProductos(repsIds),
       fetchByIds('costos', repsIds)
     ]).then(function(results){
       var productos=results[0]||[];
@@ -1431,7 +1431,7 @@ function exportarPDF(estilo){
   var repIdsInforme=repsRangoSel.map(function(r){return r.id;});
   var repMapSel={}; repsRangoSel.forEach(function(r){repMapSel[r.id]=r.periodo;});
 
-  fetchByIds('productos',repIdsInforme).then(function(productosSel){
+  fetchProductos(repIdsInforme).then(function(productosSel){
    return fetchByIds('costos',repIdsInforme).then(function(costosSel){
    try{
   // ═══════════════════ 1. Comparativo Anual (TODOS los años disponibles) ═══════════════════
@@ -1529,7 +1529,7 @@ function exportarPDF(estilo){
   function toKey(d){ return d.toISOString().slice(0,10); }
   function fmtFecha(d){ return d.toLocaleDateString('es-CL',{day:'2-digit',month:'short'}); }
 
-  fetchByIds('productos', idsAnioAntSemanal).then(function(productosAnioAnt){
+  fetchProductos(idsAnioAntSemanal).then(function(productosAnioAnt){
    try{
     var semanasActual={}, semanasAnterior={};
     productosSel.forEach(function(pr){
@@ -1921,6 +1921,22 @@ function fetchByIdsBatch(table, ids){
   return page(null);
 }
 
+
+// ── Origen de las ventas (Local / Evento / ...) ──
+// Etapa 1: las vistas de producto (ticket, órdenes, turno, categorías...) usan SOLO ventas del local.
+function esVentaLocal(p){var o=String(p.origen||'Local').trim().toLowerCase();return o===''||o==='local';}
+function fetchProductos(ids){return fetchByIds('productos',ids).then(function(rows){return rows.filter(esVentaLocal);});}
+// Ventas de eventos (u otros orígenes distintos de Local); si la columna aún no existe devuelve []
+function fetchEventosVentas(ids){
+  if(!ids||!ids.length)return Promise.resolve([]);
+  var out=[],from=0;
+  function pag(){
+    return sb_client.from('productos').select('reporte_id,nombre,forma_pago,fecha,monto,origen').in('reporte_id',ids).neq('origen','Local').order('id').range(from,from+999)
+      .then(function(r){if(r.error)throw r.error;var d=r.data||[];out=out.concat(d);if(d.length===1000){from+=1000;return pag();}return out;});
+  }
+  return pag().catch(function(){return [];});
+}
+
 function fetchByIds(table, ids){
   if(!ids||!ids.length) return Promise.resolve([]);
   // Dividir en grupos chicos de reporte_id: consultas más livianas y menos propensas a error 500
@@ -1971,7 +1987,7 @@ function renderVentaDiaria(){
   var repIds=_reportes.filter(function(r){return periodosNecesarios.indexOf(r.periodo)>=0;}).map(function(r){return r.id;});
   if(!repIds.length){ document.getElementById('vd-subtitulo').textContent='Sin datos para este mes.'; return; }
 
-  fetchByIds('productos', repIds).then(function(productos){
+  fetchProductos(repIds).then(function(productos){
     var porFecha={};
     (productos||[]).forEach(function(p){
       if(!p.fecha) return;
@@ -2469,7 +2485,7 @@ function actualizarComp(){
   };
 
   // ── EERR por Grupo > Familia > Categoría (desplegable), clasificado con las reglas de "Clasificación EERR" ──
-  var eerrJerarquico=function(costos,reg){
+  var eerrJerarquico=function(costos,reg,evs){
     var ORDEN=['Costo de ventas','Gastos de personal','Comisiones de venta','Gastos de operación','Gastos financieros'];
     var np=periodos.length, pidx={};
     periodos.forEach(function(p,i){pidx[p]=i;});
@@ -2490,6 +2506,12 @@ function actualizarComp(){
     });
     var vb=periodos.map(function(p){var r=reps.filter(function(x){return x.periodo===p;})[0];return r?Number(r.ventas_brutas||0):0;});
     var vn=periodos.map(function(p){var r=reps.filter(function(x){return x.periodo===p;})[0];return r?(_aplicaIva?Number(r.ventas_netas||0):Number(r.ventas_brutas||0)):0;});
+    // Ventas de eventos: neto = Total a Pagar / 1,19 (o bruto si el cliente no aplica IVA)
+    var repPer={};reps.forEach(function(r){repPer[r.id]=r.periodo;});
+    var evBruto=zeros();(evs||[]).forEach(function(e){var pp=repPer[e.reporte_id];if(pp!=null&&pidx[pp]!=null)evBruto[pidx[pp]]+=Number(e.monto||0);});
+    var ev=evBruto.map(function(v){return _aplicaIva?Math.round(v/1.19):v;});
+    var hayEv=ev.some(function(v){return v!==0;});
+    var vnLocal=vn.map(function(v,i){return v-ev[i];});
     var vnTot=vn.reduce(function(s,v){return s+v;},0);
     function sum(a){return a.reduce(function(s,v){return s+v;},0);}
     function lbl(p){var parts=p.split(' ');return parts[0].charAt(0).toUpperCase()+parts[0].slice(1,3)+" '"+((parts[1]||'').slice(2));}
@@ -2531,6 +2553,7 @@ function actualizarComp(){
     // Ingresos
     t+=seccion('Ingresos');
     t+=filaTot('Ventas brutas',vb,'','',false);
+    if(hayEv){t+=filaTot('   Ventas local y delivery',vnLocal,'','',false);t+=filaTot('   Ventas eventos, ferias y foodtruck',ev,'','',false);}
     t+=filaTot('Ventas netas (sin IVA)',vn,'','',false);
     // Resultado por grupos incluidos
     t+=seccion('Costos y gastos incluidos en el resultado');
@@ -2564,10 +2587,11 @@ function actualizarComp(){
   };
 
   fetchByIds('costos',ids).then(function(costos){
-    cargarReglasEERR().then(function(reg){
+    Promise.all([cargarReglasEERR(),fetchEventosVentas(ids)]).then(function(res){
+      var reg=res[0],evs=res[1];
       var hay=costos.some(function(c){var r=reg.resolver(c);return r&&r.grupo!=='Por definir';});
       if(!hay){eerrLegacy(costos);return;}   // cliente aún sin clasificar: se mantiene la tabla anterior
-      eerrJerarquico(costos,reg);
+      eerrJerarquico(costos,reg,evs);
     }).catch(function(){eerrLegacy(costos);});
   });
 }
@@ -2646,7 +2670,7 @@ function renderCompMensual(reportes){
   var repsRango = reportes.filter(function(r){ return periodos.indexOf(r.periodo)>=0; });
   var repIdsRango = repsRango.map(function(r){ return r.id; });
 
-  fetchByIds('productos', repIdsRango).then(function(productos){
+  fetchProductos(repIdsRango).then(function(productos){
   if(!productos||!productos.length){
     cont.innerHTML='<div style="padding:14px;font-size:12px;color:var(--muted)">Sin datos para el período.</div>';
     return;

@@ -584,6 +584,7 @@ function procesarVentas(input){
       var catKey=keys.find(function(k){return /categ/i.test(k);}) || 'Categoria';
       var fpKey=keys.find(function(k){return /forma.*pago/i.test(k)||/pago/i.test(k);})||'Forma de Pago';
       var turnoKey=keys.find(function(k){return /turno/i.test(k);})||'Turno';
+      var origenKey=keys.find(function(k){return /^origen$/i.test(String(k).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim());});
       var folioKey=keys.find(function(k){return /folio/i.test(k)||/orden/i.test(k)||/n.*orden/i.test(k);})||'N Orden Folio';
       var fechaKey=keys.find(function(k){return /fecha.*venta/i.test(k)||/^fecha$/i.test(k);})||'Fecha de Venta';
       function parseFechaVenta(v){
@@ -612,12 +613,14 @@ function procesarVentas(input){
         var descNum=descKey?(parseFloat(String(r[descKey]||'0').replace(/[^0-9.-]/g,''))||0):0;
         var fp=String(r[fpKey]||'').trim();
         var turno=String(r[turnoKey]||'').trim();
+        var origenRaw=origenKey?String(r[origenKey]||'').trim():'';
+        var origen=origenRaw?(origenRaw.charAt(0).toUpperCase()+origenRaw.slice(1).toLowerCase()):'Local'; // vacío o sin columna = Local
         var folio=String(r[folioKey]||'').trim();
         var fecha=parseFechaVenta(r[fechaKey]);
         if(!nom||!can)return; // saltar filas sin nombre o cantidad
 
         if(!ventasData[periodo])ventasData[periodo]=[];
-        ventasData[periodo].push({nombre:nom,cantidad:can,monto:mon,precio_base:precioBase,descuento:descNum,cat:cat,fp:fp,turno:turno,folio:folio,fecha:fecha});
+        ventasData[periodo].push({nombre:nom,cantidad:can,monto:mon,precio_base:precioBase,descuento:descNum,cat:cat,fp:fp,turno:turno,folio:folio,fecha:fecha,origen:origen});
       });
 
     var periodos=Object.keys(ventasData);
@@ -641,6 +644,8 @@ function procesarVentas(input){
       (prods||[]).slice(0,5).forEach(function(e){
         html2+='<div class="pi"><span>'+e.nombre+'</span><span>'+e.cantidad+' · '+fmt(e.monto)+'</span></div>';
       });
+      var porOrigen={};(prods||[]).forEach(function(v){var o=v.origen||'Local';porOrigen[o]=(porOrigen[o]||0)+Number(v.monto||0);});
+      Object.keys(porOrigen).sort().forEach(function(o){html2+='<div class="pi" style="color:#5E7A94"><span>Origen: '+o+'</span><span>'+fmt(porOrigen[o])+'</span></div>';});
       html2+='<div class="pi" style="font-weight:600"><span>TOTAL</span><span>'+fmt(totalB)+'</span></div>';
     });
     items.innerHTML=html2;
@@ -706,7 +711,7 @@ async function subirDatos(){
       }
       console.log('Productos borrados para',periodo,'reporte',repId);
       var prodList=(ventPer||[]).map(function(p){
-      return {reporte_id:repId,nombre:p.nombre,cantidad:p.cantidad,monto:p.monto,precio_base:p.precio_base||0,descuento:p.descuento||0,categoria:p.cat||'Sin categoria',forma_pago:p.fp||null,turno:p.turno||null,folio:p.folio||null,fecha:p.fecha||null};
+      return {reporte_id:repId,nombre:p.nombre,cantidad:p.cantidad,monto:p.monto,precio_base:p.precio_base||0,descuento:p.descuento||0,categoria:p.cat||'Sin categoria',forma_pago:p.fp||null,turno:p.turno||null,folio:p.folio||null,fecha:p.fecha||null,origen:p.origen||'Local'};
     });
       // Insertar en lotes de 50 con reintento individual en caso de error
       var BATCH=50;
@@ -723,7 +728,8 @@ async function subirDatos(){
             forma_pago:String(p.forma_pago||'').slice(0,100),
             turno:String(p.turno||'').slice(0,50),
             folio:String(p.folio||'').slice(0,50),
-            fecha:p.fecha||null
+            fecha:p.fecha||null,
+            origen:String(p.origen||'Local').slice(0,50)
           };
         });
         var resIns=await sb.from('productos').insert(lote);
