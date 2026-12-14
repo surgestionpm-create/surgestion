@@ -2371,7 +2371,7 @@ function actualizarComp(){
   var cont=document.getElementById('eerr-comp-body');
   if(cont) cont.innerHTML='<div style="padding:12px;font-size:12px;color:var(--muted)">Cargando...</div>';
 
-  fetchByIds('costos',ids).then(function(costos){
+  var eerrLegacy=function(costos){
     // Acumular datos por periodo
     var dat={};
     periodos.forEach(function(p){dat[p]={vb:0,vn:0,gn:0,fams:{}};});
@@ -2466,6 +2466,142 @@ function actualizarComp(){
 
     t+='</tbody></table>';
     if(cont) cont.innerHTML=t;
+  };
+
+  // ── EERR por Grupo > Familia > Categoría (desplegable), clasificado con las reglas de "Clasificación EERR" ──
+  var eerrJerarquico=function(costos,reg){
+    var ORDEN=['Costo de ventas','Gastos de personal','Comisiones de venta','Gastos de operación','Gastos financieros'];
+    var np=periodos.length, pidx={};
+    periodos.forEach(function(p,i){pidx[p]=i;});
+    function zeros(){var a=[];for(var i=0;i<np;i++)a.push(0);return a;}
+    function nodo(){return {v:zeros(),k:{}};}
+    var B={inc:{},noinc:{},def:{}};
+    costos.forEach(function(c){
+      var p=repMap[c.reporte_id];if(p==null||pidx[p]==null)return;
+      var r=reg.resolver(c),grupo=r?r.grupo:'Por definir';
+      var blk=(!r||grupo==='Por definir')?'def':((r.incluir!==false&&grupo!=='Fuera del EERR')?'inc':'noinc');
+      var mn=Number(c.monto_neto||0),neto=mn!==0?mn:Number(c.monto||0);
+      var fam=String(c.familia||'').trim()||'Sin familia',cat=String(c.categoria||'').trim()||'Sin categoría';
+      if(blk==='def')grupo='Por definir';
+      var g=B[blk][grupo]||(B[blk][grupo]=nodo());
+      var f=g.k[fam]||(g.k[fam]=nodo());
+      var ct=f.k[cat]||(f.k[cat]=nodo());
+      [g,f,ct].forEach(function(n){n.v[pidx[p]]+=neto;});
+    });
+    var vb=periodos.map(function(p){var r=reps.filter(function(x){return x.periodo===p;})[0];return r?Number(r.ventas_brutas||0):0;});
+    var vn=periodos.map(function(p){var r=reps.filter(function(x){return x.periodo===p;})[0];return r?(_aplicaIva?Number(r.ventas_netas||0):Number(r.ventas_brutas||0)):0;});
+    var vnTot=vn.reduce(function(s,v){return s+v;},0);
+    function sum(a){return a.reduce(function(s,v){return s+v;},0);}
+    function lbl(p){var parts=p.split(' ');return parts[0].charAt(0).toUpperCase()+parts[0].slice(1,3)+" '"+((parts[1]||'').slice(2));}
+    function esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+    var ncol=np+3;
+    var t='<div style="padding:8px 14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--border)"><button class="btn btn-sm" style="font-size:11px;padding:4px 10px" onclick="eerrExpandir(true)">Expandir todo</button><button class="btn btn-sm" style="font-size:11px;padding:4px 10px" onclick="eerrExpandir(false)">Contraer todo</button><span style="font-size:11px;color:var(--muted)">Haz clic en un grupo para ver sus familias y categorías</span></div>';
+    var sinClas=0;Object.keys(B.def).forEach(function(g){sinClas+=sum(B.def[g].v);});
+    if(Math.abs(sinClas)>0.5)t+='<div style="padding:8px 14px;font-size:12px;background:#FFF4E0;color:#8a5a00;border-bottom:1px solid var(--border)">Hay gastos sin clasificar por '+fmt(sinClas)+'. No suman al resultado hasta que se clasifiquen (ver bloque "Por clasificar").</div>';
+    t+='<table id="eerr-jer" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:var(--navy)"><th style="text-align:left;padding:8px 14px;font-size:11px;color:#fff;min-width:220px">Concepto</th>';
+    periodos.forEach(function(p){t+='<th style="text-align:right;padding:8px 10px;font-size:11px;color:rgba(255,255,255,.85);white-space:nowrap">'+lbl(p)+'</th>';});
+    t+='<th style="text-align:right;padding:8px 10px;font-size:11px;color:rgba(255,255,255,.85)">Total</th><th style="text-align:right;padding:8px 10px;font-size:11px;color:rgba(255,255,255,.85)">% V.Neta</th></tr></thead><tbody>';
+    function pct(tot){return vnTot>0?(tot/vnTot*100).toFixed(1)+'%':'-';}
+    function seccion(n,col){return '<tr style="background:var(--navy)22"><td colspan="'+ncol+'" style="padding:5px 14px;font-size:10px;font-weight:700;color:'+(col||'var(--navy)')+';text-transform:uppercase;letter-spacing:.6px">'+n+'</td></tr>';}
+    function filaTot(nombre,vals,bg,color,pc){
+      var tot=sum(vals),st='padding:7px 10px;font-size:12px;font-weight:700;'+(color?'color:'+color+';':'');
+      return '<tr style="'+(bg?'background:'+bg+';':'')+'border-bottom:1px solid var(--border)"><td style="'+st+'padding-left:14px">'+nombre+'</td>'+vals.map(function(v){return '<td style="text-align:right;'+st+'">'+fmt(v)+'</td>';}).join('')+'<td style="text-align:right;'+st+'">'+fmt(tot)+'</td><td style="text-align:right;'+st+'color:var(--muted)">'+(pc===false?'':pct(tot))+'</td></tr>';
+    }
+    function filaNodo(lvl,id,par,anc,label,n,tiene,color){
+      var tot=sum(n.v),pad=14+lvl*18,fw=lvl===0?'font-weight:700;':'',bg=lvl===0?'background:var(--bg);':(lvl===1?'background:#fff;':'background:#fafcfe;');
+      var st='padding:6px 10px;font-size:12px;'+fw+(color?'color:'+color+';':(lvl===2?'color:#64748b;':(lvl===1?'color:#475569;':'')));
+      return '<tr class="eerr-r" data-lvl="'+lvl+'" data-id="'+encodeURIComponent(id)+'" data-par="'+encodeURIComponent(par)+'" data-anc="'+encodeURIComponent(anc)+'" style="'+bg+'border-bottom:1px solid var(--border);'+(tiene?'cursor:pointer;':'')+(lvl>0?'display:none;':'')+'"'+(tiene?' onclick="eerrToggle(this)"':'')+'>'
+        +'<td style="'+st+'padding-left:'+pad+'px"><span class="eerr-tg" style="display:inline-block;width:14px;color:var(--muted)">'+(tiene?'▸':'')+'</span>'+esc(label)+'</td>'
+        +n.v.map(function(v){return '<td style="text-align:right;'+st+'">'+fmt(v)+'</td>';}).join('')
+        +'<td style="text-align:right;'+st+'font-weight:700">'+fmt(tot)+'</td><td style="text-align:right;'+st+'color:var(--muted)">'+pct(tot)+'</td></tr>';
+    }
+    function arbol(blk,gname,color){
+      var g=B[blk][gname];if(!g)return '';
+      var out='',gid=blk+'|'+gname;
+      var fams=Object.keys(g.k).sort(function(a,b){return sum(g.k[b].v)-sum(g.k[a].v);});
+      out+=filaNodo(0,gid,'','',gname,g,fams.length>0,color);
+      fams.forEach(function(fa){
+        var f=g.k[fa],fid=gid+'|'+fa,cats=Object.keys(f.k).sort(function(a,b){return sum(f.k[b].v)-sum(f.k[a].v);});
+        out+=filaNodo(1,fid,gid,'',fa,f,cats.length>0,'');
+        cats.forEach(function(ca){out+=filaNodo(2,fid+'|'+ca,fid,gid,ca,f.k[ca],false,'');});
+      });
+      return out;
+    }
+    function gv(name){return B.inc[name]?B.inc[name].v:zeros();}
+    // Ingresos
+    t+=seccion('Ingresos');
+    t+=filaTot('Ventas brutas',vb,'','',false);
+    t+=filaTot('Ventas netas (sin IVA)',vn,'','',false);
+    // Resultado por grupos incluidos
+    t+=seccion('Costos y gastos incluidos en el resultado');
+    t+=arbol('inc','Costo de ventas');
+    var margen=vn.map(function(v,i){return v-gv('Costo de ventas')[i];});
+    t+=filaTot('Margen bruto',margen,'var(--gl)','var(--green)');
+    ['Gastos de personal','Comisiones de venta','Gastos de operación'].forEach(function(g){t+=arbol('inc',g);});
+    var ebitda=margen.map(function(v,i){return v-gv('Gastos de personal')[i]-gv('Comisiones de venta')[i]-gv('Gastos de operación')[i];});
+    t+=filaTot('EBITDA',ebitda,'var(--bg)','');
+    t+=arbol('inc','Gastos financieros');
+    var res=ebitda.map(function(v,i){return v-gv('Gastos financieros')[i];});
+    var rt=sum(res),rc=rt>=0?'var(--green)':'var(--red)';
+    t+=seccion('Resultado');
+    t+=filaTot('Resultado antes de impuesto',res,rt>=0?'var(--gl)':'var(--rl)',rc);
+    // No incluidos
+    var noinc=Object.keys(B.noinc);
+    if(noinc.length){
+      t+=seccion('No incluido en el resultado (solo para ver el gasto, no suma)','#64748b');
+      var tn=zeros();noinc.forEach(function(g){B.noinc[g].v.forEach(function(v,i){tn[i]+=v;});});
+      noinc.sort(function(a,b){return sum(B.noinc[b].v)-sum(B.noinc[a].v);}).forEach(function(g){t+=arbol('noinc',g,'#64748b');});
+      t+=filaTot('Total no incluido',tn,'#f3f5f8','#64748b');
+    }
+    // Por clasificar
+    if(Object.keys(B.def).length){
+      t+=seccion('Por clasificar (sin regla) - no suma al resultado','#b45309');
+      t+=arbol('def','Por definir','#b45309');
+    }
+    t+='</tbody></table>';
+    if(cont)cont.innerHTML=t;
+    eerrAplicarVis();
+  };
+
+  fetchByIds('costos',ids).then(function(costos){
+    cargarReglasEERR().then(function(reg){
+      var hay=costos.some(function(c){var r=reg.resolver(c);return r&&r.grupo!=='Por definir';});
+      if(!hay){eerrLegacy(costos);return;}   // cliente aún sin clasificar: se mantiene la tabla anterior
+      eerrJerarquico(costos,reg);
+    }).catch(function(){eerrLegacy(costos);});
+  });
+}
+
+// ── Reglas de clasificación EERR (las define el administrador en "Clasificación EERR") ──
+var _eerrOpen={};
+function eerrNorm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim().replace(/\s+/g,' ');}
+function cargarReglasEERR(){
+  var out=[],from=0;
+  function pag(){
+    return sb_client.from('eerr_catalogo').select('*').or('cliente_id.is.null,cliente_id.eq.'+_clienteId).order('id').range(from,from+999)
+      .then(function(r){if(r.error)throw r.error;var d=r.data||[];out=out.concat(d);if(d.length===1000){from+=1000;return pag();}return out;});
+  }
+  return pag().then(function(rows){
+    var IB={},IP={};
+    rows.forEach(function(r){(r.cliente_id?IP:IB)[r.categoria_n+'|'+r.familia_n+'|'+r.proveedor_n]=r;});
+    return {n:rows.length,resolver:function(c){
+      var ca=eerrNorm(c.categoria),fa=eerrNorm(c.familia),pr=eerrNorm(c.proveedor);
+      return IP[ca+'|'+fa+'|'+pr]||IP[ca+'||'+pr]||IP[ca+'|'+fa+'|']||IB[ca+'|'+fa+'|']||IB[ca+'||']||null;
+    }};
+  });
+}
+function eerrToggle(tr){var id=decodeURIComponent(tr.getAttribute('data-id'));_eerrOpen[id]=!_eerrOpen[id];eerrAplicarVis();}
+function eerrExpandir(abrir){
+  document.querySelectorAll('#eerr-jer tr.eerr-r').forEach(function(tr){
+    if(tr.getAttribute('data-lvl')!=='2')_eerrOpen[decodeURIComponent(tr.getAttribute('data-id'))]=abrir;});
+  eerrAplicarVis();
+}
+function eerrAplicarVis(){
+  document.querySelectorAll('#eerr-jer tr.eerr-r').forEach(function(tr){
+    var lvl=tr.getAttribute('data-lvl'),id=decodeURIComponent(tr.getAttribute('data-id')),par=decodeURIComponent(tr.getAttribute('data-par')),anc=decodeURIComponent(tr.getAttribute('data-anc'));
+    var vis=lvl==='0'||(lvl==='1'&&_eerrOpen[par])||(lvl==='2'&&_eerrOpen[par]&&_eerrOpen[anc]);
+    tr.style.display=vis?'':'none';
+    var tg=tr.querySelector('.eerr-tg');if(tg&&tg.textContent)tg.textContent=_eerrOpen[id]?'▾':'▸';
   });
 }
 
