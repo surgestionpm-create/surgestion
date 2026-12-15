@@ -1,4 +1,4 @@
-const CACHE = 'surgestion-v7';
+const CACHE = 'surgestion-v8';
 const ASSETS = [
   '/login.html',
   '/portal.html',

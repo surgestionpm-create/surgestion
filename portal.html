@@ -2525,9 +2525,10 @@ function actualizarComp(){
     t+='<th style="text-align:right;padding:8px 10px;font-size:11px;color:rgba(255,255,255,.85)">Total</th><th style="text-align:right;padding:8px 10px;font-size:11px;color:rgba(255,255,255,.85)">% V.Neta</th></tr></thead><tbody>';
     function pct(tot){return vnTot>0?(tot/vnTot*100).toFixed(1)+'%':'-';}
     function seccion(n,col){return '<tr style="background:var(--navy)22"><td colspan="'+ncol+'" style="padding:5px 14px;font-size:10px;font-weight:700;color:'+(col||'var(--navy)')+';text-transform:uppercase;letter-spacing:.6px">'+n+'</td></tr>';}
-    function filaTot(nombre,vals,bg,color,pc){
+    function filaTot(nombre,vals,bg,color,pc,neg){
       var tot=sum(vals),st='padding:7px 10px;font-size:12px;font-weight:700;'+(color?'color:'+color+';':'');
-      return '<tr style="'+(bg?'background:'+bg+';':'')+'border-bottom:1px solid var(--border)"><td style="'+st+'padding-left:14px">'+nombre+'</td>'+vals.map(function(v){return '<td style="text-align:right;'+st+'">'+fmt(v)+'</td>';}).join('')+'<td style="text-align:right;'+st+'">'+fmt(tot)+'</td><td style="text-align:right;'+st+'color:var(--muted)">'+(pc===false?'':pct(tot))+'</td></tr>';
+      function cc(v){return neg&&v<0?'color:var(--red);':'';}
+      return '<tr style="'+(bg?'background:'+bg+';':'')+'border-bottom:1px solid var(--border)"><td style="'+st+'padding-left:14px">'+nombre+'</td>'+vals.map(function(v){return '<td style="text-align:right;'+st+cc(v)+'">'+fmt(v)+'</td>';}).join('')+'<td style="text-align:right;'+st+cc(tot)+'">'+fmt(tot)+'</td><td style="text-align:right;'+st+(neg&&tot<0?'color:var(--red)':'color:var(--muted)')+'">'+(pc===false?'':pct(tot))+'</td></tr>';
     }
     function filaNodo(lvl,id,par,anc,label,n,tiene,color){
       var tot=sum(n.v),pad=14+lvl*18,fw=lvl===0?'font-weight:700;':'',bg=lvl===0?'background:var(--bg);':(lvl===1?'background:#fff;':'background:#fafcfe;');
@@ -2559,15 +2560,19 @@ function actualizarComp(){
     t+=seccion('Costos y gastos incluidos en el resultado');
     t+=arbol('inc','Costo de ventas');
     var margen=vn.map(function(v,i){return v-gv('Costo de ventas')[i];});
-    t+=filaTot('Margen bruto',margen,'var(--gl)','var(--green)');
+    t+=filaTot('Margen bruto',margen,'var(--gl)','var(--green)',true,true);
     ['Gastos de personal','Comisiones de venta','Gastos de operación'].forEach(function(g){t+=arbol('inc',g);});
+    var totGastos=vn.map(function(v,i){return gv('Costo de ventas')[i]+gv('Gastos de personal')[i]+gv('Comisiones de venta')[i]+gv('Gastos de operación')[i];});
+    t+=filaTot('TOTAL GASTOS',totGastos,'#e9eff6','',true,true);
     var ebitda=margen.map(function(v,i){return v-gv('Gastos de personal')[i]-gv('Comisiones de venta')[i]-gv('Gastos de operación')[i];});
-    t+=filaTot('EBITDA',ebitda,'var(--bg)','');
+    t+=filaTot('EBITDA',ebitda,'var(--bg)','',true,true);
     t+=arbol('inc','Gastos financieros');
+    var totGastosFin=totGastos.map(function(v,i){return v+gv('Gastos financieros')[i];});
+    t+=filaTot('TOTAL GASTOS + FINANCIEROS',totGastosFin,'#e9eff6','',true,true);
     var res=ebitda.map(function(v,i){return v-gv('Gastos financieros')[i];});
     var rt=sum(res),rc=rt>=0?'var(--green)':'var(--red)';
     t+=seccion('Resultado');
-    t+=filaTot('Resultado antes de impuesto',res,rt>=0?'var(--gl)':'var(--rl)',rc);
+    t+=filaTot('Resultado antes de impuesto',res,rt>=0?'var(--gl)':'var(--rl)','var(--green)',true,true);
     // No incluidos
     var noinc=Object.keys(B.noinc);
     if(noinc.length){
