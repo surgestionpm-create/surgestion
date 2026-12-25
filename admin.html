@@ -103,6 +103,7 @@
     <button class="tab" onclick="showTab('datos')">Subir datos</button>
     <button class="tab" onclick="showTab('vista')">Vista cliente</button>
     <button class="tab" onclick="showTab('clasif')">Clasificación EERR</button>
+    <button class="tab" onclick="showTab('cuad')">Cuadratura</button>
   </div>
 
   <div id="tab-clientes">
@@ -269,6 +270,9 @@
 </div>
 </div>
 
+<div id="tab-cuad" style="display:none"><div id="cuad-admin"></div></div>
+
+<script src="/cuadratura.js"></script>
 <script>
 const sb = supabase.createClient('https://mmaamwaylzofisbqgkcd.supabase.co','sb_publishable_SxPyRPpCrgEj7p_Y2aRO_A_0ytIr1Zt');
 const ADMIN = 'admin@surgestion.cl';
@@ -279,13 +283,14 @@ let ventasData = [];
 function fmt(n){ return '$'+Number(n).toLocaleString('es-CL'); }
 
 function showTab(t){
-  ['clientes','nuevo','datos','vista','clasif'].forEach(function(id){
+  ['clientes','nuevo','datos','vista','clasif','cuad'].forEach(function(id){
     var el=document.getElementById('tab-'+id);
     if(el) el.style.display = id===t?'block':'none';
   });
   document.querySelectorAll('.tab').forEach(function(el,i){
-    el.classList.toggle('active',['clientes','nuevo','datos','vista','clasif'][i]===t);
+    el.classList.toggle('active',['clientes','nuevo','datos','vista','clasif','cuad'][i]===t);
   });
+  if(t==='cuad'&&window.CUAD&&!window._cuadMontado){ window._cuadMontado=true; window.CUAD.mountAdmin(sb,document.getElementById('cuad-admin')); }
   if(t==='clientes') cargarClientes();
   if(t==='datos'||t==='asesorias') llenarSelect(t);
   if(t==='vista') cargarClientesVista();
