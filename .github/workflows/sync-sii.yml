@@ -1,0 +1,51 @@
+name: Sincronizar compras del SII
+
+on:
+  schedule:
+    - cron: '0 12,16,20 * * *'
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      modo_prueba:
+        description: 'Modo prueba (solo lee el SII y cuenta, no guarda nada)'
+        type: boolean
+        default: true
+      periodos:
+        description: 'Cuántos meses revisar (1 = solo el actual)'
+        default: '2'
+
+concurrency:
+  group: sync-sii
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instalar dependencias
+        working-directory: sync
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Sincronizar
+        working-directory: sync
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SII_CLIENTES: ${{ secrets.SII_CLIENTES }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.modo_prueba && '1' || '0' }}
+          PERIODOS: ${{ github.event_name == 'workflow_dispatch' && inputs.periodos || '2' }}
+        run: node sync-sii.mjs
+      - name: Guardar captura si falló
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-sii
+          path: sync/error-sii.png
+          if-no-files-found: ignore
+          retention-days: 3
