@@ -384,9 +384,9 @@ nav{background:var(--navy);border-bottom:0;height:64px;box-shadow:0 2px 14px -6p
       <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       <span class="sb-label">Estado de Resultados</span>
     </a>
-    <a class="sb-item" id="sb-cuad" href="#sec-cuad" onclick="sbSetActive(this)" style="display:none">
+    <a class="sb-item" id="sb-cuad" href="#" onclick="pagosView(true,this);return false" style="display:none">
       <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-      <span class="sb-label">Cuadratura facturas</span>
+      <span class="sb-label">Pagos de factura</span>
     </a>
   </div>
 </aside>
@@ -595,7 +595,7 @@ nav{background:var(--navy);border-bottom:0;height:64px;box-shadow:0 2px 14px -6p
     <div class="cb" style="padding:0"><div id="eerr-comp-body" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div></div>
   </div>
   <div id="cuad-sec" style="display:none">
-    <p class="sec" id="sec-cuad">Cuadratura de facturas</p>
+    <p class="sec" id="sec-cuad">Pagos de factura</p>
     <div class="card"><div class="cb" id="cuad-wrap" style="padding:12px"></div></div>
   </div>
 </div>
@@ -2216,8 +2216,8 @@ function iniciarConCliente(cliente){
   _aplicaIva=cliente.aplica_iva!==false;
   try{
     var _cs=document.getElementById('cuad-sec'),_cn=document.getElementById('sb-cuad');
-    if(cliente.cuadratura_activa&&window.CUAD){ if(_cs)_cs.style.display='block'; if(_cn)_cn.style.display=''; window.CUAD.mountCliente(sb_client,cliente,document.getElementById('cuad-wrap')); }
-  }catch(e){ console.error('cuadratura',e); }
+    if(cliente.cuadratura_activa&&window.CUAD){ if(_cn)_cn.style.display=''; window.CUAD.mountCliente(sb_client,cliente,document.getElementById('cuad-wrap')); }
+  }catch(e){ console.error('pagos de factura',e); }
   if(cliente.eerr_desde) _eerrDesde=cliente.eerr_desde;
   if(cliente.eerr_hasta) _eerrHasta=cliente.eerr_hasta;
   var nombreEl=document.getElementById('empresa-nombre');
@@ -2649,14 +2649,27 @@ function eerrAplicarVis(){
 
 
 // ── Sidebar nav activo por scroll ───────────────────────
-function sbSetActive(el){
+function pagosView(on,el){
+  var d=document.getElementById('dashboard');if(!d)return;
+  var ya=!!window._pagosOn;if(on===ya){if(on&&el)sbSetActive(el,true);return;}
+  window._pagosOn=on;
+  Array.prototype.forEach.call(d.children,function(ch){
+    if(ch.id==='cuad-sec'){ch.style.display=on?'block':'none';}
+    else if(on){ch.dataset.pv=ch.style.display||'';ch.style.display='none';}
+    else if(ch.dataset.pv!==undefined){ch.style.display=ch.dataset.pv;delete ch.dataset.pv;}
+  });
+  if(on){if(el)sbSetActive(el,true);window.scrollTo(0,0);}
+}
+function sbSetActive(el,keep){
+  if(!keep&&window._pagosOn)pagosView(false);
   document.querySelectorAll('.sb-item').forEach(function(i){i.classList.remove('sb-active');});
   el.classList.add('sb-active');
 }
 (function(){
   var anchors=['sec-ventas','sec-comp-anual','ventas-categoria','comparativo-turno',
-               'detalle-ventas','sec-gastos','sec-indicadores','sec-eerr','sec-cuad'];
+               'detalle-ventas','sec-gastos','sec-indicadores','sec-eerr'];
   window.addEventListener('scroll', function(){
+    if(window._pagosOn)return;
     var current='';
     anchors.forEach(function(id){
       var el=document.getElementById(id);
