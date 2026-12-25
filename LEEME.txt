@@ -1,0 +1,5 @@
+Sincronización automática del SII (Pagos de factura)
+1) Sube la carpeta "sync" y la carpeta ".github" a la raíz del repositorio (junto a portal.html y cuadratura.js).
+2) En GitHub: Settings > Secrets and variables > Actions > New repository secret. Crea 3 secretos:
+   SUPABASE_URL, SUPABASE_SERVICE_KEY, SII_CLIENTES (formato en el chat).
+3) Pestaña Actions > "Sincronizar compras del SII" > Run workflow (modo prueba activado).
